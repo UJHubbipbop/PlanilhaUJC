@@ -88,8 +88,11 @@ const RECRUTADORES_INICIAIS = [
   'AR',
   'MA',
   'PA',
-  'VS',
-  'CA'
+  'VS'
 ];
 
 const RECRUTADOR_VAZIO = 'Nao atribuido';
+
+// Se true, cada recrutador so pode alterar status e anotar nos candidatos atribuidos a ele.
+// Se false, qualquer recrutador (com chave valida) altera qualquer candidato.
+const RECRUTADOR_SO_EDITA_PROPRIOS = false;
