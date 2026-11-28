@@ -95,4 +95,4 @@ const RECRUTADOR_VAZIO = 'Nao atribuido';
 
 // Se true, cada recrutador so pode alterar status e anotar nos candidatos atribuidos a ele.
 // Se false, qualquer recrutador (com chave valida) altera qualquer candidato.
-const RECRUTADOR_SO_EDITA_PROPRIOS = false;
+const RECRUTADOR_SO_EDITA_PROPRIOS = true;

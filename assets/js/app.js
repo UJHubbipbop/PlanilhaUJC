@@ -15,7 +15,11 @@ const Estado = {
 
 const $ = (id) => document.getElementById(id);
 const ehAdmin = () => Estado.papel === 'admin';
-const podeEditar = () => Estado.papel === 'admin' || Estado.papel === 'recrutador';
+const podeEditarCandidato = (c) => {
+  if (ehAdmin()) return true;
+  if (Estado.papel !== 'recrutador' || !Estado.sigla || !c) return false;
+  return Utils.normalizarSiglaRecrutador(c.recrutador) === Utils.normalizarSiglaRecrutador(Estado.sigla);
+};
 
 /* ===================== INICIALIZACAO ===================== */
 
@@ -272,7 +276,7 @@ function renderizarTabela(lista) {
       colRecrutador = '<span class="font-medium">' + esc(c.recrutador || 'Nao atribuido') + '</span>';
     }
 
-    if (podeEditar()) {
+    if (podeEditarCandidato(c)) {
       colStatus = '<select data-acao="status" data-id="' + id + '" class="select-tabela font-semibold ' + Utils.classeStatus(c.status) + '">' +
         Estado.statusOpcoes.map(s => '<option value="' + esc(s) + '"' + (s === c.status ? ' selected' : '') + '>' + esc(Utils.labelStatus(s)) + '</option>').join('') +
         '</select>';
@@ -343,8 +347,14 @@ function abrirDrawer(id) {
   btnWhats.href = whats;
   btnWhats.classList.toggle('hidden', whats === '#');
 
-  $('drawer-box-aviso').classList.toggle('hidden', !podeEditar());
-  $('drawer-box-leitura').classList.toggle('hidden', podeEditar());
+  const editavel = podeEditarCandidato(c);
+  $('drawer-box-aviso').classList.toggle('hidden', !editavel);
+  $('drawer-box-leitura').classList.toggle('hidden', editavel);
+  if (!editavel && Estado.papel === 'recrutador' && Estado.sigla) {
+    $('drawer-box-leitura').textContent = 'Somente leitura: voce so pode alterar candidatos atribuidos a sua sigla (' + Estado.sigla + ').';
+  } else if (!editavel) {
+    $('drawer-box-leitura').textContent = 'Sem permissao para alterar dados.';
+  }
 
   renderizarAvisos(c);
   $('drawer').classList.remove('hidden');
@@ -375,7 +385,7 @@ function fecharDrawer() {
 
 async function alterarStatus(id, novoStatus, select) {
   const c = buscarCandidato(id);
-  if (!c || !podeEditar()) return;
+  if (!c || !podeEditarCandidato(c)) return;
   const anterior = c.status;
 
   select.disabled = true;
@@ -415,7 +425,7 @@ async function salvarNovoAviso() {
   const c = buscarCandidato(Estado.candidatoAbertoId);
   const campo = $('novo-aviso-texto');
   const texto = campo.value.trim();
-  if (!c || !texto || !podeEditar()) return;
+  if (!c || !texto || !podeEditarCandidato(c)) return;
 
   const btn = $('btn-salvar-aviso');
   btn.disabled = true;
