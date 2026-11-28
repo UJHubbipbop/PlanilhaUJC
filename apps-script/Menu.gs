@@ -10,7 +10,10 @@ function onOpen() {
     .addSeparator()
     .addItem('Verificar aba recrutamento', 'inicializarAba')
     .addSeparator()
-    .addItem('Configurar chaves de acesso', 'configurarChaves')
+    .addItem('Configurar chaves de acesso (gera todas)', 'configurarChaves')
+    .addItem('Gerar chaves dos recrutadores que faltam', 'gerarChavesFaltantes')
+    .addItem('Regenerar chave de um recrutador', 'regenerarChaveRecrutador')
+    .addItem('Unificar duas siglas de recrutador', 'unificarRecrutadores')
     .addItem('Mostrar chaves de acesso', 'mostrarChaves')
     .addToUi();
 }
