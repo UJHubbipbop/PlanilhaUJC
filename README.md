@@ -22,7 +22,7 @@ flowchart LR
 │       └── app.js            # Logica da interface
 ├── apps-script/              # Backend: colar no editor do Apps Script da planilha
 │   ├── Api.gs                # doPost: roteia as acoes do site
-│   ├── Auth.gs               # Chaves de acesso (proprietario / leitura)
+│   ├── Auth.gs               # Chaves de acesso (proprietario / uma por recrutador)
 │   ├── Candidatos.gs         # Leitura e escrita dos candidatos
 │   ├── Config.gs             # Celulas, recrutadores (CMRD), colunas
 │   ├── Importacao.gs         # Importacao de outra planilha (menu)
@@ -38,9 +38,9 @@ flowchart LR
 | Perfil | Como entra | O que pode fazer |
 | :--- | :--- | :--- |
 | **Proprietario** | Chave do proprietario | Ver tudo, alterar status, atribuir recrutador, registrar anotacoes |
-| **Recrutadores** | Chave de leitura | Ver candidatos, filtros, graficos e abrir WhatsApp (somente leitura) |
+| **Recrutadores (CM, VT...)** | Chave individual, uma por sigla | Ver tudo, alterar status e adicionar registros (assinados com a sigla). Nao atribuem recrutador |
 
-As chaves ficam nas **Propriedades do Script**, nunca no repositorio. As permissoes sao verificadas **no servidor** (Apps Script): mesmo que alguem altere o JavaScript do site, nao consegue editar sem a chave do proprietario.
+As chaves ficam nas **Propriedades do Script**, nunca no repositorio. As permissoes sao verificadas **no servidor** (Apps Script): mesmo que alguem altere o JavaScript do site, nao consegue editar sem uma chave valida.
 
 A importacao de outras planilhas fica apenas no menu da propria planilha.
 
@@ -89,5 +89,5 @@ python -m http.server 8000
 
 - **Celulas e recrutadores:** edite `CELULAS_PADRAO` e `RECRUTADORES_INICIAIS` em `apps-script/Config.gs` (e publique nova versao).
 - **Mensagem do WhatsApp:** `MENSAGEM_WHATSAPP` em `assets/js/config.js`.
-- **Trocar as chaves** (ex.: alguem saiu do grupo): menu **Configurar chaves de acesso** novamente. As chaves antigas deixam de funcionar na hora.
-
+- **Chaves dos recrutadores:** menu **Gerar chaves dos recrutadores que faltam** (novas siglas) ou **Regenerar chave de um recrutador** (uma chave vazou). **Configurar chaves de acesso** regenera todas.
+- **Limitar cada recrutador aos proprios candidatos:** mude `RECRUTADOR_SO_EDITA_PROPRIOS` para `true` em `Config.gs`.
