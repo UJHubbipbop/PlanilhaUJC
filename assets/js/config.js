@@ -8,7 +8,7 @@
  * que fica guardada nas Propriedades do Script e NUNCA neste repositorio.
  */
 window.CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbyK41Rf56GSN0mw83JoIHnbcq647XmtrWrYBwmHlFxvT73l0W9eHPEPM9bCDrCmUPJdwQ/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbxPMlHHqtMU8G03fzNFdlzBpMa5D8A6JY1wV1RJ8cBklMyUWhRsI42lZi0nRQhvczsbzw/exec',
 
   // Mensagem padrao enviada ao abrir o WhatsApp ({nome} = primeiro nome)
   MENSAGEM_WHATSAPP: 'Ola {nome}, tudo bem? Somos da equipe de recrutamento.'
