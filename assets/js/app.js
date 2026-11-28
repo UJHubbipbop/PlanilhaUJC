@@ -4,7 +4,8 @@
 
 const Estado = {
   candidatos: [],
-  papel: null, // 'admin' | 'leitura'
+  papel: null, // 'admin' | 'recrutador'
+  sigla: '',   // sigla do recrutador logado (ex.: 'CM')
   celulas: ['UJC', 'Trabalhadores Genericos'],
   recrutadores: ['VT', 'GG', 'GS', 'TL', 'JG', 'LA', 'GP', 'CM', 'PC', 'AR'],
   statusOpcoes: ['pendente', 'em recrutamento', 'contato', 'desistencia'],
@@ -14,6 +15,7 @@ const Estado = {
 
 const $ = (id) => document.getElementById(id);
 const ehAdmin = () => Estado.papel === 'admin';
+const podeEditar = () => Estado.papel === 'admin' || Estado.papel === 'recrutador';
 
 /* ===================== INICIALIZACAO ===================== */
 
@@ -90,6 +92,7 @@ function sair() {
   Sessao.limpar();
   Estado.candidatos = [];
   Estado.papel = null;
+  Estado.sigla = '';
   fecharDrawer();
   $('tela-app').classList.add('hidden');
   $('tela-login').classList.remove('hidden');
@@ -122,6 +125,7 @@ async function carregarDados() {
 function receberDados(res) {
   Estado.candidatos = (res.candidatos || []).map(Utils.normalizarCandidato);
   Estado.papel = res.papel;
+  Estado.sigla = res.sigla || '';
   Estado.celulas = [...Utils.CELULAS_VALIDAS];
 
   if (Array.isArray(res.recrutadores) && res.recrutadores.length > 0) {
@@ -154,8 +158,8 @@ function atualizarIndicadorPerfil() {
     el.textContent = 'Proprietario (Acesso Total)';
     el.className = 'px-3 py-1 rounded-lg text-xs font-semibold border bg-red-950 text-red-200 border-red-700';
   } else {
-    el.textContent = 'Modo Consulta (Somente Leitura)';
-    el.className = 'px-3 py-1 rounded-lg text-xs font-semibold border bg-zinc-800 text-zinc-300 border-zinc-700';
+    el.textContent = 'Recrutador: ' + (Estado.sigla || '-');
+    el.className = 'px-3 py-1 rounded-lg text-xs font-semibold border bg-zinc-800 text-zinc-100 border-zinc-600';
   }
 }
 
@@ -264,12 +268,15 @@ function renderizarTabela(lista) {
       colRecrutador = '<select data-acao="recrutador" data-id="' + id + '" class="select-tabela">' +
         opcoesRec.map(r => '<option value="' + esc(r) + '"' + (r === c.recrutador ? ' selected' : '') + '>' + esc(r) + '</option>').join('') +
         '</select>';
+    } else {
+      colRecrutador = '<span class="font-medium">' + esc(c.recrutador || 'Nao atribuido') + '</span>';
+    }
 
+    if (podeEditar()) {
       colStatus = '<select data-acao="status" data-id="' + id + '" class="select-tabela font-semibold ' + Utils.classeStatus(c.status) + '">' +
         Estado.statusOpcoes.map(s => '<option value="' + esc(s) + '"' + (s === c.status ? ' selected' : '') + '>' + esc(Utils.labelStatus(s)) + '</option>').join('') +
         '</select>';
     } else {
-      colRecrutador = '<span class="font-medium">' + esc(c.recrutador || 'Nao atribuido') + '</span>';
       colStatus = '<span class="badge-status ' + Utils.classeStatus(c.status) + '">' + esc(Utils.labelStatus(c.status)) + '</span>';
     }
 
@@ -336,8 +343,8 @@ function abrirDrawer(id) {
   btnWhats.href = whats;
   btnWhats.classList.toggle('hidden', whats === '#');
 
-  $('drawer-box-aviso').classList.toggle('hidden', !ehAdmin());
-  $('drawer-box-leitura').classList.toggle('hidden', ehAdmin());
+  $('drawer-box-aviso').classList.toggle('hidden', !podeEditar());
+  $('drawer-box-leitura').classList.toggle('hidden', podeEditar());
 
   renderizarAvisos(c);
   $('drawer').classList.remove('hidden');
@@ -364,11 +371,11 @@ function fecharDrawer() {
   $('drawer').classList.add('hidden');
 }
 
-/* ===================== ACOES DO PROPRIETARIO ===================== */
+/* ===================== ACOES (PROPRIETARIO E RECRUTADORES) ===================== */
 
 async function alterarStatus(id, novoStatus, select) {
   const c = buscarCandidato(id);
-  if (!c || !ehAdmin()) return;
+  if (!c || !podeEditar()) return;
   const anterior = c.status;
 
   select.disabled = true;
@@ -408,7 +415,7 @@ async function salvarNovoAviso() {
   const c = buscarCandidato(Estado.candidatoAbertoId);
   const campo = $('novo-aviso-texto');
   const texto = campo.value.trim();
-  if (!c || !texto || !ehAdmin()) return;
+  if (!c || !texto || !podeEditar()) return;
 
   const btn = $('btn-salvar-aviso');
   btn.disabled = true;
