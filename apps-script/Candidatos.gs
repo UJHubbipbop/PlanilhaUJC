@@ -109,21 +109,38 @@ function normalizarCelula(valor) {
   return 'UJC';
 }
 
-function updateCandidateStatus(candidateId, newStatus) {
+/**
+ * Se RECRUTADOR_SO_EDITA_PROPRIOS estiver ligado, bloqueia recrutador em candidato de outro.
+ * Retorna null se liberado, ou um objeto de erro para devolver ao site.
+ */
+function verificarPermissaoNaLinha(sheet, rowNum, sessao) {
+  if (!sessao || sessao.papel === 'admin' || !RECRUTADOR_SO_EDITA_PROPRIOS) return null;
+  var atual = normalizarSiglaRecrutador(sheet.getRange(rowNum, COL.RECRUTADOR).getValue()) ||
+              normalizarSiglaRecrutador(sheet.getRange(rowNum, COL.CELULA).getValue());
+  if (atual !== sessao.sigla) {
+    return { ok: false, erro: 'Voce so pode alterar candidatos atribuidos a voce (' + sessao.sigla + ').' };
+  }
+  return null;
+}
+
+function updateCandidateStatus(candidateId, newStatus, sessao) {
   return comLock(function () {
     var sheet = getOuCriarAbaRecrutamento();
     var rowNum = encontrarLinhaPorId(sheet, candidateId);
     if (rowNum === -1) return { ok: false, erro: 'Candidato nao encontrado.' };
 
+    var bloqueio = verificarPermissaoNaLinha(sheet, rowNum, sessao);
+    if (bloqueio) return bloqueio;
+
     var statusNormalizado = normalizarStatus(newStatus);
     sheet.getRange(rowNum, COL.SITUACAO).setValue(statusNormalizado);
     sheet.getRange(rowNum, COL.ULTIMA_ATUALIZACAO).setValue(new Date().toISOString());
-    var aviso = adicionarAvisoInterno(sheet, rowNum, 'Status alterado para: ' + statusNormalizado, 'status_change');
+    var aviso = adicionarAvisoInterno(sheet, rowNum, 'Status alterado para: ' + statusNormalizado, 'status_change', sessao);
     return { ok: true, status: statusNormalizado, aviso: aviso };
   });
 }
 
-function assignCandidateRecruiter(candidateId, newRecruiter) {
+function assignCandidateRecruiter(candidateId, newRecruiter, sessao) {
   return comLock(function () {
     var sigla = normalizarSiglaRecrutador(newRecruiter);
     var recrutador = sigla || RECRUTADOR_VAZIO;
@@ -136,12 +153,12 @@ function assignCandidateRecruiter(candidateId, newRecruiter) {
 
     sheet.getRange(rowNum, COL.RECRUTADOR).setValue(recrutador);
     sheet.getRange(rowNum, COL.ULTIMA_ATUALIZACAO).setValue(new Date().toISOString());
-    var aviso = adicionarAvisoInterno(sheet, rowNum, 'Recrutador atribuido: ' + recrutador, 'aviso');
+    var aviso = adicionarAvisoInterno(sheet, rowNum, 'Recrutador atribuido: ' + recrutador, 'aviso', sessao);
     return { ok: true, recrutador: recrutador, aviso: aviso };
   });
 }
 
-function addCandidateAviso(candidateId, texto) {
+function addCandidateAviso(candidateId, texto, sessao) {
   var txt = String(texto || '').trim();
   if (!txt) return { ok: false, erro: 'O texto da anotacao esta vazio.' };
   if (txt.length > 2000) return { ok: false, erro: 'Anotacao muito longa (maximo 2000 caracteres).' };
@@ -151,19 +168,22 @@ function addCandidateAviso(candidateId, texto) {
     var rowNum = encontrarLinhaPorId(sheet, candidateId);
     if (rowNum === -1) return { ok: false, erro: 'Candidato nao encontrado.' };
 
-    var aviso = adicionarAvisoInterno(sheet, rowNum, txt, 'anotacao');
+    var bloqueio = verificarPermissaoNaLinha(sheet, rowNum, sessao);
+    if (bloqueio) return bloqueio;
+
+    var aviso = adicionarAvisoInterno(sheet, rowNum, txt, 'anotacao', sessao);
     sheet.getRange(rowNum, COL.ULTIMA_ATUALIZACAO).setValue(new Date().toISOString());
     return { ok: true, aviso: aviso };
   });
 }
 
-function adicionarAvisoInterno(sheet, rowNum, texto, tipo) {
+function adicionarAvisoInterno(sheet, rowNum, texto, tipo, sessao) {
   var range = sheet.getRange(rowNum, COL.HISTORICO);
   var lista = lerHistorico(range.getValue());
   var aviso = {
     id: 'av-' + Date.now(),
     data: new Date().toISOString(),
-    autor: 'Proprietario',
+    autor: (sessao && sessao.autor) || 'Proprietario',
     texto: texto,
     tipo: tipo || 'aviso'
   };
@@ -193,4 +213,81 @@ function comLock(fn) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/**
+ * UNIFICAR SIGLAS: quando a mesma pessoa aparece com duas siglas (ex.: CA e CM).
+ * Troca a sigla antiga pela que vai ficar em todos os candidatos, registra no historico
+ * de cada um e apaga a chave de acesso da sigla antiga.
+ * Depois, remova a sigla antiga de RECRUTADORES_INICIAIS em Config.gs.
+ */
+function unificarRecrutadores() {
+  var ui = SpreadsheetApp.getUi();
+  var r1 = ui.prompt('Unificar recrutadores', 'Sigla que sera SUBSTITUIDA (ex.: CA):', ui.ButtonSet.OK_CANCEL);
+  if (r1.getSelectedButton() !== ui.Button.OK) return;
+  var r2 = ui.prompt('Unificar recrutadores', 'Sigla que vai FICAR (ex.: CM):', ui.ButtonSet.OK_CANCEL);
+  if (r2.getSelectedButton() !== ui.Button.OK) return;
+
+  var de = normalizarSiglaRecrutador(r1.getResponseText());
+  var para = normalizarSiglaRecrutador(r2.getResponseText());
+  if (!de || !para || de === para) {
+    ui.alert('Siglas invalidas', 'Informe duas siglas diferentes, com 2 a 5 letras.', ui.ButtonSet.OK);
+    return;
+  }
+
+  var alterados = unificarSiglaRecrutador(de, para);
+  ui.alert('Unificacao concluida',
+    alterados + ' candidato(s) passaram de ' + de + ' para ' + para + '.\n\n' +
+    'A chave de acesso de ' + de + ' foi removida; use a chave de ' + para + '.\n' +
+    'Lembre-se de tirar "' + de + '" da lista RECRUTADORES_INICIAIS em Config.gs.',
+    ui.ButtonSet.OK);
+}
+
+function unificarSiglaRecrutador(de, para) {
+  return comLock(function () {
+    var sheet = getOuCriarAbaRecrutamento();
+    var lastRow = sheet.getLastRow();
+    var alterados = 0;
+
+    if (lastRow > 1) {
+      var n = lastRow - 1;
+      var rngRec = sheet.getRange(2, COL.RECRUTADOR, n, 1);
+      var rngHist = sheet.getRange(2, COL.HISTORICO, n, 1);
+      var rngUpd = sheet.getRange(2, COL.ULTIMA_ATUALIZACAO, n, 1);
+      var rec = rngRec.getValues();
+      var hist = rngHist.getValues();
+      var upd = rngUpd.getValues();
+      var agora = new Date().toISOString();
+
+      for (var i = 0; i < n; i++) {
+        if (normalizarSiglaRecrutador(rec[i][0]) !== de) continue;
+        rec[i][0] = para;
+        var lista = lerHistorico(hist[i][0]);
+        lista.unshift({
+          id: 'av-' + Date.now() + '-' + i,
+          data: agora,
+          autor: 'Sistema',
+          texto: 'Recrutador unificado: ' + de + ' -> ' + para,
+          tipo: 'aviso'
+        });
+        hist[i][0] = JSON.stringify(lista);
+        upd[i][0] = agora;
+        alterados++;
+      }
+
+      if (alterados > 0) {
+        rngRec.setValues(rec);
+        rngHist.setValues(hist);
+        rngUpd.setValues(upd);
+      }
+    }
+
+    var mapa = lerChavesRecrutadores();
+    if (mapa[de]) {
+      delete mapa[de];
+      salvarChavesRecrutadores(mapa);
+    }
+    return alterados;
+  });
 }
