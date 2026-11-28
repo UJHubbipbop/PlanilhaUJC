@@ -7,16 +7,16 @@
  */
 
 function doGet(e) {
-  return jsonResponse({ ok: true, servico: 'painel-recrutamento', versao: 2 });
+  return jsonResponse({ ok: true, servico: 'painel-recrutamento', versao: 3 });
 }
 
 function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var acao = String(body.acao || '');
-    var papel = autenticar(body.chave);
+    var sessao = autenticar(body.chave);
 
-    if (!papel) {
+    if (!sessao) {
       return jsonResponse({ ok: false, codigo: 'NAO_AUTORIZADO', erro: 'Chave de acesso invalida.' });
     }
 
@@ -24,7 +24,8 @@ function doPost(e) {
       case 'dados':
         return jsonResponse({
           ok: true,
-          papel: papel,
+          papel: sessao.papel,
+          sigla: sessao.sigla,
           candidatos: getCandidates(),
           celulas: CELULAS_PADRAO,
           recrutadores: RECRUTADORES_INICIAIS,
@@ -32,16 +33,16 @@ function doPost(e) {
         });
 
       case 'alterarStatus':
-        exigirAdmin(papel);
-        return jsonResponse(updateCandidateStatus(body.id, body.status));
+        exigirEdicao(sessao);
+        return jsonResponse(updateCandidateStatus(body.id, body.status, sessao));
 
       case 'atribuirRecrutador':
-        exigirAdmin(papel);
-        return jsonResponse(assignCandidateRecruiter(body.id, body.recrutador));
+        exigirAdmin(sessao);
+        return jsonResponse(assignCandidateRecruiter(body.id, body.recrutador, sessao));
 
       case 'adicionarAviso':
-        exigirAdmin(papel);
-        return jsonResponse(addCandidateAviso(body.id, body.texto));
+        exigirEdicao(sessao);
+        return jsonResponse(addCandidateAviso(body.id, body.texto, sessao));
 
       default:
         return jsonResponse({ ok: false, codigo: 'ACAO_INVALIDA', erro: 'Acao desconhecida: ' + acao });
